@@ -3,9 +3,9 @@
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 versions follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.2.1] - 2026-12-25
 
-Will be 0.2.1.
+Tested with Blender 5.2.2 LTS on Windows.
 
 ### Added
 
