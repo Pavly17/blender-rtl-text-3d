@@ -15,6 +15,9 @@ try:
     import uharfbuzz as hb
 except ImportError:
     hb = None
+else:
+    if not hasattr(hb, "Face"):  # Left over from an incomplete removal.
+        hb = None
 
 _PRIVATE_USE = range(0xE000, 0xF900)
 # HarfBuzz works in whole numbers, so ask for fractions of a unit.

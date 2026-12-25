@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Tests with the fonts that come with Windows; skipped where they are missing."""
 
+import importlib.util
 import sys
 import types
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).parent))
 import support  # noqa: E402
@@ -88,6 +90,15 @@ class FontShaping(unittest.TestCase):
     def test_generated_font_contains_the_text(self):
         body, font = shape("مرحبا Blender 5.2")
         self.assertEqual(fontcheck.missing(font, body), "")
+
+    def test_incomplete_harfbuzz_is_not_used(self):
+        # Windows cannot delete a library in use, so removing the extension can
+        # leave a folder that imports but is empty.
+        spec = importlib.util.spec_from_file_location("rtl_text_3d.fontshaping_copy", fontshaping.__file__)
+        module = importlib.util.module_from_spec(spec)
+        with mock.patch.dict(sys.modules, {"uharfbuzz": types.ModuleType("uharfbuzz")}):
+            spec.loader.exec_module(module)
+        self.assertIsNone(module.hb)
 
     def test_unusable_font(self):
         if not HAS_HARFBUZZ:
