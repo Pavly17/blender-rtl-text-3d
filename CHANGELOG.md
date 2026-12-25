@@ -7,6 +7,11 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 Will be 0.2.1.
 
+### Added
+
+- Before and after pictures in the readme, for every tested language and for
+  packaging, a shop sign, wayfinding and a film title.
+
 ### Fixed
 
 - Linked duplicates of a text object show the same text in the panel. The text
