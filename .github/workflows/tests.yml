@@ -1,0 +1,96 @@
+name: Tests
+
+on:
+  push:
+    branches: [main, "feat/**", "fix/**"]
+    paths-ignore: ["docs/**", "*.md"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit:
+    name: Unit tests
+    runs-on: windows-latest  # Has the fonts the tests use.
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m unittest discover tests
+
+  blender:
+    name: Blender ${{ matrix.blender }} on ${{ matrix.system }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {system: linux-x64, runner: ubuntu-latest, blender: 4.2.23}
+          - {system: linux-x64, runner: ubuntu-latest, blender: 4.5.18}
+          - {system: linux-x64, runner: ubuntu-latest, blender: 5.0.1}
+          - {system: linux-x64, runner: ubuntu-latest, blender: 5.1.2}
+          - {system: linux-x64, runner: ubuntu-latest, blender: 5.2.2}
+          - {system: macos-arm64, runner: macos-latest, blender: 4.2.23}
+          - {system: macos-arm64, runner: macos-latest, blender: 5.2.2}
+          - {system: macos-x64, runner: macos-15-intel, blender: 4.5.18}
+          - {system: windows-x64, runner: windows-latest, blender: 4.2.23}
+          - {system: windows-x64, runner: windows-latest, blender: 5.2.2}
+    defaults:
+      run:
+        shell: bash
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Keep the Blender download
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: blender-download
+          key: blender-${{ matrix.blender }}-${{ matrix.system }}
+      - name: Download Blender
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          case ${{ matrix.system }} in linux*) end=tar.xz;; macos*) end=dmg;; *) end=zip;; esac
+          version=${{ matrix.blender }}
+          file=blender-$version-${{ matrix.system }}.$end
+          site=https://download.blender.org/release/Blender${version%.*}
+          mkdir -p blender-download && cd blender-download
+          curl -fsSL --retry 3 -O "$site/$file"
+          curl -fsSL --retry 3 "$site/blender-$version.sha256" | grep " $file\$" > sum.txt
+          if command -v sha256sum; then sha256sum -c sum.txt; else shasum -a 256 -c sum.txt; fi
+      - name: Unpack Blender
+        run: |
+          mkdir "$RUNNER_TEMP/blender" "$RUNNER_TEMP/profile"
+          case ${{ matrix.system }} in
+            linux*)
+              sudo apt-get update -q
+              sudo apt-get install -qy fonts-dejavu-core libegl1 libgl1 libice6 libsm6 libxfixes3 libxi6 libxkbcommon0 libxrender1 libxxf86vm1
+              tar -xf blender-download/*.tar.xz -C "$RUNNER_TEMP/blender" --strip-components 1
+              program="$RUNNER_TEMP/blender/blender";;
+            macos*)
+              hdiutil attach -quiet -nobrowse -mountpoint "$RUNNER_TEMP/image" blender-download/*.dmg
+              cp -R "$RUNNER_TEMP/image/Blender.app" "$RUNNER_TEMP/blender/"
+              program="$RUNNER_TEMP/blender/Blender.app/Contents/MacOS/Blender";;
+            *)
+              unzip -q blender-download/*.zip -d "$RUNNER_TEMP/blender"
+              program=$(ls "$RUNNER_TEMP"/blender/*/blender.exe);;
+          esac
+          echo "BLENDER=$program" >> "$GITHUB_ENV"
+          echo "BLENDER_USER_RESOURCES=$RUNNER_TEMP/profile" >> "$GITHUB_ENV"
+      - name: Test the source
+        run: '"$BLENDER" -b --factory-startup --python-exit-code 1 -P tests/blender_smoke.py'
+      - name: Build, install and test the extension
+        run: |
+          mkdir dist
+          "$BLENDER" --factory-startup --command extension build --source-dir rtl_text_3d --output-dir dist
+          "$BLENDER" --command extension install-file -r user_default --enable dist/*.zip
+          "$BLENDER" -b --python-exit-code 1 -P tests/blender_installed.py
