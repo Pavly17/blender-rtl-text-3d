@@ -8,7 +8,7 @@ import tempfile
 
 import bpy
 from bpy.props import EnumProperty, PointerProperty, StringProperty
-from bpy.types import Object, Operator, Panel, PropertyGroup, VectorFont
+from bpy.types import Operator, Panel, PropertyGroup, TextCurve, VectorFont
 
 from . import fontcheck, fontshaping, shaping
 
@@ -91,10 +91,9 @@ def _set_font(curve, font):
 
 
 def _apply(settings, _context=None):
-    obj = settings.id_data
-    if obj.type != "FONT" or obj.mode == "EDIT":
+    curve = settings.id_data
+    if curve.is_editmode:
         return
-    curve = obj.data
     if settings.font is None and curve.font.filepath != "<builtin>" and not _is_generated(curve.font):
         settings.font = curve.font  # Runs this function again.
         return
@@ -180,9 +179,9 @@ class OBJECT_OT_rtl_text_add(Operator):
         obj = context.active_object
         font = _load_default_font()
         if font:
-            obj.rtl_text.font = font
-        obj.rtl_text.source = self.text
-        obj.data.align_x = "RIGHT" if shaping.is_rtl(_source_text(obj.rtl_text)) else "LEFT"
+            obj.data.rtl_text.font = font
+        obj.data.rtl_text.source = self.text
+        obj.data.align_x = "RIGHT" if shaping.is_rtl(_source_text(obj.data.rtl_text)) else "LEFT"
         return {"FINISHED"}
 
 
@@ -201,7 +200,7 @@ class OBJECT_OT_rtl_text_paste(Operator):
         if not text:
             self.report({"WARNING"}, "The clipboard has no text")
             return {"CANCELLED"}
-        context.active_object.rtl_text.source = "\\n".join(text.splitlines())
+        context.active_object.data.rtl_text.source = "\\n".join(text.splitlines())
         return {"FINISHED"}
 
 
@@ -213,11 +212,15 @@ class OBJECT_OT_rtl_text_from_body(Operator):
 
     @classmethod
     def poll(cls, context):
-        return _is_text_object(context) and not context.active_object.rtl_text.source
+        if not _is_text_object(context):
+            return False
+        curve = context.active_object.data
+        # With a generated font the text holds private codes, not letters.
+        return not curve.rtl_text.source and not _is_generated(curve.font)
 
     def execute(self, context):
         obj = context.active_object
-        obj.rtl_text.source = obj.data.body.replace("\n", "\\n")
+        obj.data.rtl_text.source = obj.data.body.replace("\n", "\\n")
         return {"FINISHED"}
 
 
@@ -237,7 +240,7 @@ class VIEW3D_PT_rtl_text(Panel):
             layout.label(text="Leave Edit Mode to change the text", icon="INFO")
             return
 
-        settings = obj.rtl_text
+        settings = obj.data.rtl_text
         row = layout.row(align=True)
         row.prop(settings, "source", text="")
         row.operator(OBJECT_OT_rtl_text_paste.bl_idname, text="", icon="PASTEDOWN")
@@ -256,13 +259,15 @@ class VIEW3D_PT_rtl_text(Panel):
 
     @staticmethod
     def _draw_warnings(layout, obj):
-        settings = obj.rtl_text
+        settings = obj.data.rtl_text
         if not settings.source:
             return
         text = _source_text(settings)
         shaped_by_font = _is_generated(obj.data.font)
         missing = None
-        if settings.font:
+        if settings.font and settings.font.filepath != "<builtin>" and not _font_data(settings.font):
+            layout.label(text="Font file not found", icon="ERROR")
+        elif settings.font:
             # The font's own rules start from the letters as typed.
             needed = shaping.visible_characters(text) if shaped_by_font else obj.data.body
             missing = fontcheck.missing(_font_data(settings.font), needed)
@@ -289,13 +294,13 @@ _classes = (
 def register():
     for cls in _classes:
         bpy.utils.register_class(cls)
-    Object.rtl_text = PointerProperty(type=RTLTextSettings)
+    TextCurve.rtl_text = PointerProperty(type=RTLTextSettings)
     bpy.types.VIEW3D_MT_add.append(_draw_add_menu)
 
 
 def unregister():
     _font_files.clear()
     bpy.types.VIEW3D_MT_add.remove(_draw_add_menu)
-    del Object.rtl_text
+    del TextCurve.rtl_text
     for cls in reversed(_classes):
         bpy.utils.unregister_class(cls)

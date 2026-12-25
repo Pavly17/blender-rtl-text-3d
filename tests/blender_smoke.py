@@ -27,7 +27,7 @@ def check_presentation_forms():
     assert bpy.ops.object.rtl_text_from_body() == {"FINISHED"}
     assert obj.data.body == "םולש"
 
-    settings = obj.rtl_text
+    settings = obj.data.rtl_text
     settings.source = "אב\\nגד"
     assert obj.data.body == "בא\nדג", "lines"
     settings.source = "אָ"
@@ -46,7 +46,7 @@ def check_presentation_forms():
 def check_font_shaping():
     assert bpy.ops.object.rtl_text_add() == {"FINISHED"}
     obj = bpy.context.active_object
-    settings = obj.rtl_text
+    settings = obj.data.rtl_text
     assert obj.data.align_x == "RIGHT"
     if not (HAS_HARFBUZZ and settings.font):
         print("SKIPPED font shaping: no HarfBuzz or no default font")
@@ -66,16 +66,34 @@ def check_font_shaping():
     settings.source = settings.source
     assert obj.data.font.packed_file
 
+    # Objects that share their text must show the same text in the panel.
+    bpy.context.view_layer.objects.active = obj
+    bpy.ops.object.select_all(action="DESELECT")
+    obj.select_set(True)
+    bpy.ops.object.duplicate(linked=True)
+    twin = bpy.context.active_object
+    assert twin != obj and twin.data == obj.data
+    twin.data.rtl_text.source = "دنیا"
+    assert obj.data.rtl_text.source == "دنیا"
+    bpy.data.objects.remove(twin)
+
     # A font set on the text object itself is adopted.
     bpy.ops.object.text_add()
     adopted = bpy.context.active_object
     adopted.data.font = original
     adopted.data.body = "שלום"
     bpy.ops.object.rtl_text_from_body()
-    assert adopted.rtl_text.font == original and addon._is_generated(adopted.data.font)
+    assert adopted.data.rtl_text.font == original and addon._is_generated(adopted.data.font)
+
+    # Private codes must not be taken for text.
+    copy = adopted.data.copy()
+    copy.property_unset("rtl_text")
+    adopted.data, kept = copy, adopted.data
+    assert not copy.rtl_text.source and not bpy.ops.object.rtl_text_from_body.poll()
+    adopted.data = kept
 
     # Clearing the font goes back to Blender's own.
-    adopted.rtl_text.font = None
+    adopted.data.rtl_text.font = None
     assert not addon._is_generated(adopted.data.font), adopted.data.font
 
     # A saved file must not need the font, the temporary file or the add-on.
@@ -89,7 +107,7 @@ def check_font_shaping():
         obj = bpy.data.objects[name]
         assert obj.data.body == body and obj.data.font.packed_file
         assert all(abs(a - b) < 1e-4 for a, b in zip(obj.dimensions, size)), "size after reload"
-        obj.rtl_text.source = "دنیا"
+        obj.data.rtl_text.source = "دنیا"
         assert addon._is_generated(obj.data.font)
 
 

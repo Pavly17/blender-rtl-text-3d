@@ -3,6 +3,17 @@
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+Will be 0.2.1.
+
+### Fixed
+
+- Linked duplicates of a text object show the same text in the panel. The text
+  is now stored with the text data instead of the object, so text made with an
+  earlier version has to be typed in the panel again before editing it.
+- The panel says so when the font file cannot be found.
+
 ## [0.2.0] - 2026-12-25
 
 Tested with Blender 5.2.2 LTS on Windows.

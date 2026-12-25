@@ -1,6 +1,6 @@
 schema_version = "1.0.0"
 id = "rtl_text_3d"
-version = "0.2.0"
+version = "0.2.1"
 name = "RTL Text 3D"
 tagline = "Arabic, Hebrew, Urdu and other right-to-left 3D text"
 maintainer = "Pavly17"
