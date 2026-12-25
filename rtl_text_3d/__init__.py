@@ -50,7 +50,9 @@ def _font_data(font):
             path = None
             key = (font.name_full, font.filepath, font.packed_file.size)
         else:
-            path = bpy.path.abspath(font.filepath, library=font.library)
+            # Without "..", which leads elsewhere when the .blend file is in a
+            # linked folder. Blender resolves its paths in the same way.
+            path = os.path.normpath(bpy.path.abspath(font.filepath, library=font.library))
             key = (path, os.path.getmtime(path))
         if key not in _font_files:
             if len(_font_files) >= 8:

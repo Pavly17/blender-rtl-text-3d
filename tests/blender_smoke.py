@@ -108,6 +108,10 @@ def check_font_shaping():
     size = tuple(obj.dimensions)
     with tempfile.TemporaryDirectory() as folder:
         path = folder + "/test.blend"
+        if sys.platform != "win32":  # The font must also be found from a linked folder.
+            os.makedirs(folder + "/a/b/c")
+            os.symlink(folder + "/a/b/c", folder + "/link")
+            path = folder + "/link/test.blend"
         name = obj.name
         bpy.ops.wm.save_as_mainfile(filepath=path)
         bpy.ops.wm.open_mainfile(filepath=path)
