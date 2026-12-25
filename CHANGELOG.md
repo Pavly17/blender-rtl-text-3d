@@ -3,7 +3,10 @@
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 versions follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.3.0] - 2026-12-25
+
+Tested with Blender 4.2 to 5.2 on Linux, and with Blender 4.2 and 5.2 on Windows
+and macOS (4.5 on Intel).
 
 ### Added
 
