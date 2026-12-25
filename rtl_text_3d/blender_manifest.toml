@@ -1,0 +1,13 @@
+schema_version = "1.0.0"
+id = "rtl_text_3d"
+version = "0.1.0"
+name = "RTL Text 3D"
+tagline = "Arabic, Persian, Urdu and Hebrew 3D text that reads correctly"
+maintainer = "Pavly17"
+type = "add-on"
+tags = ["Object", "Add Curve"]
+blender_version_min = "5.2.0"
+license = ["SPDX:GPL-3.0-or-later"]
+
+[build]
+paths_exclude_pattern = ["__pycache__/", "*.zip"]
