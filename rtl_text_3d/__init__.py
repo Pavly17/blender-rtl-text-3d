@@ -15,6 +15,10 @@ from . import fontcheck, fontshaping, shaping
 # Marks the fonts this add-on makes, and holds a hash of their contents.
 _GENERATED = "rtl_text_generated"
 
+# Older versions draw a vowel mark beside its letter, where it reads as another
+# vowel. Text shaped with the rules of a font has the marks inside its letters.
+_PLACES_MARKS = bpy.app.version >= (5, 2, 0)
+
 # Fonts that contain the joined letter forms, best first.
 _FONT_FILES = {
     "win32": ("C:/Windows/Fonts/arial.ttf", "C:/Windows/Fonts/tahoma.ttf"),
@@ -111,7 +115,8 @@ def _apply(settings, _context=None):
             pass  # Use the letter forms that Unicode has.
     if settings.font or _is_generated(curve.font):
         _set_font(curve, settings.font)
-    curve.body = shaping.shape(text, settings.direction, keep_marks)
+    body = shaping.shape(text, settings.direction, keep_marks)
+    curve.body = body if _PLACES_MARKS else shaping.without_loose_marks(body)
 
 
 class RTLTextSettings(PropertyGroup):
@@ -276,6 +281,9 @@ class VIEW3D_PT_rtl_text(Panel):
         unjoinable = shaping.unjoinable_letters(missing or "" if shaped_by_font else text)
         if unjoinable:
             layout.label(text="Cannot be joined: " + " ".join(unjoinable), icon="ERROR")
+        if not (shaped_by_font or _PLACES_MARKS or settings.marks == "REMOVE") and shaping.loose_marks(
+                shaping.shape(text, settings.direction)):
+            layout.label(text="Choose another font to show vowel marks", icon="ERROR")
 
 
 def _draw_add_menu(self, _context):

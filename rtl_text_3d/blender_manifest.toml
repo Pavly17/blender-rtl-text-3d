@@ -1,15 +1,19 @@
 schema_version = "1.0.0"
 id = "rtl_text_3d"
-version = "0.2.1"
+version = "0.3.0"
 name = "RTL Text 3D"
 tagline = "Arabic, Hebrew, Urdu and other right-to-left 3D text"
 maintainer = "Pavly17"
 type = "add-on"
 tags = ["Object", "Add Curve"]
-blender_version_min = "5.2.0"
+blender_version_min = "4.2.0"
 license = ["SPDX:GPL-3.0-or-later"]
-platforms = ["windows-x64"]
-wheels = ["./wheels/uharfbuzz-0.57.0-cp311-abi3-win_amd64.whl"]
+platforms = ["linux-x64", "macos-arm64", "macos-x64", "windows-x64"]
+wheels = [
+  "./wheels/uharfbuzz-0.57.0-cp311-abi3-macosx_10_9_universal2.whl",
+  "./wheels/uharfbuzz-0.57.0-cp311-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+  "./wheels/uharfbuzz-0.57.0-cp311-abi3-win_amd64.whl",
+]
 
 [build]
 paths_exclude_pattern = ["__pycache__/", "*.zip"]

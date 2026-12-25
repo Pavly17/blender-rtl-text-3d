@@ -124,6 +124,15 @@ class Order(unittest.TestCase):
     def test_tab_goes_back_to_the_paragraph_level(self):  # L1
         self.assertEqual(shaping.shape("B\ta", "RTL"), "a\tB")
 
+    def test_without_loose_marks(self):
+        # Dots inside a letter and marks the script needs have to stay.
+        for text, expected in (("\u05e9\u05c1\u05b8", "\ufb2a"), ("\u0628\u0651\u064e", "\ufe8f"),
+                               ("\u0780\u07a8", "\u0780\u07a8")):
+            shaped = shaping.shape(text)
+            self.assertTrue(shaping.loose_marks(shaped), ascii(text))
+            self.assertEqual(shaping.without_loose_marks(shaped), expected)
+        self.assertFalse(shaping.loose_marks(shaping.shape("\u05e9\u05c1")))
+
     def test_plain_english_is_untouched(self):
         self.assertEqual(shaping.shape("Hello (world) [1] < 2"), "Hello (world) [1] < 2")
         self.assertEqual(shaping.shape(""), "")

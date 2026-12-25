@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Checks the add-on inside Blender. The readme gives the command."""
 
+import os
 import sys
 import tempfile
 import traceback
@@ -33,6 +34,11 @@ def check_presentation_forms():
     settings.source = "אָ"
     settings.marks = "REMOVE"
     assert obj.data.body == "א", "marks"
+    settings.marks = "KEEP"
+    settings.source = "\u05e9\u05c1\u05b8"  # Shin with its dot, and a vowel.
+    placed = "\u05b8" if bpy.app.version >= (5, 2, 0) else ""
+    assert obj.data.body == "\ufb2a" + placed, "marks that Blender cannot place"
+    settings.marks = "REMOVE"
     settings.source = "ab!"
     settings.direction = "RTL"
     assert obj.data.body == "!ab", "direction"
@@ -49,6 +55,7 @@ def check_font_shaping():
     settings = obj.data.rtl_text
     assert obj.data.align_x == "RIGHT"
     if not (HAS_HARFBUZZ and settings.font):
+        assert "CI" not in os.environ, "font shaping was not tested"
         print("SKIPPED font shaping: no HarfBuzz or no default font")
         return
     original = settings.font
@@ -126,4 +133,4 @@ try:
 except Exception:
     traceback.print_exc()
     sys.exit(1)
-print("BLENDER SMOKE TEST OK")
+print("BLENDER SMOKE TEST OK", bpy.app.version_string)

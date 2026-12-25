@@ -173,6 +173,16 @@ def remove_marks(text):
     return "".join(c for c in unicodedata.normalize("NFC", text) if not _is_optional_mark(c))
 
 
+def loose_marks(shaped):
+    """Marks in the result of `shape` that Blender has to place itself."""
+    return "".join(c for c in shaped if _is_mark(c))
+
+
+def without_loose_marks(shaped):
+    """`shaped` without optional marks. Dots that are part of a letter stay."""
+    return "".join(c for c in shaped if not _is_optional_mark(c))
+
+
 def paragraph_level(text, direction):
     if direction == "AUTO":
         return bidi.base_level(text) or 0
