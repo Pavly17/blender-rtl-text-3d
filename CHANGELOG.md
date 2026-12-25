@@ -3,6 +3,32 @@
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+Will be 0.2.0.
+
+### Added
+
+- Letters are joined by HarfBuzz with the rules inside the font. This completes
+  Jawi, Kashmiri, Kurdish, Pashto, Punjabi and Sindhi, and adds N'Ko and Syriac.
+- Fonts without Arabic presentation forms can be used.
+- Vowel marks are placed where the font wants them.
+- The text keeps its look without the add-on or the font installed, because the
+  letters used are stored in the `.blend` file.
+
+### Changed
+
+- The font is chosen in the RTL Text panel. Objects made with 0.1.0 keep theirs.
+- Removing vowel marks no longer removes the vowels of Adlam, N'Ko and Thaana,
+  which are needed to read the text.
+- The package is for 64-bit Windows only, because it contains HarfBuzz.
+
+### Known limitations
+
+- Joining is not verified for Adlam, Hanifi Rohingya, Mandaic and historical
+  scripts, for lack of a font that joins them.
+- Automatic wrapping in text boxes puts right-to-left lines in the wrong order.
+
 ## [0.1.0] - 2026-12-25
 
 First version. Tested with Blender 5.2.2 LTS on Windows.
