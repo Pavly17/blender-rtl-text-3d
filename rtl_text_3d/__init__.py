@@ -1,14 +1,19 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""RTL Text 3D: Arabic, Persian, Urdu, Hebrew and other right-to-left text objects."""
+"""RTL Text 3D: Arabic, Hebrew, Persian, Urdu and other right-to-left text objects."""
 
+import hashlib
 import os
 import sys
+import tempfile
 
 import bpy
 from bpy.props import EnumProperty, PointerProperty, StringProperty
-from bpy.types import Object, Operator, Panel, PropertyGroup
+from bpy.types import Object, Operator, Panel, PropertyGroup, VectorFont
 
-from . import fontcheck, shaping
+from . import fontcheck, fontshaping, shaping
+
+# Marks the fonts this add-on makes, and holds a hash of their contents.
+_GENERATED = "rtl_text_generated"
 
 # Fonts that contain the joined letter forms, best first.
 _FONT_FILES = {
@@ -24,11 +29,90 @@ def _source_text(settings):
     return settings.source.replace("\\n", "\n")
 
 
+def _is_generated(font):
+    return font is not None and _GENERATED in font
+
+
+# The panel asks for the font on every redraw, so recent files are kept.
+_font_files = {}
+
+
+def _font_data(font):
+    """Contents of the font file, or None for Blender's built-in font."""
+    if font is None or font.filepath == "<builtin>":
+        return None
+    try:
+        if font.packed_file:
+            path = None
+            key = (font.name_full, font.filepath, font.packed_file.size)
+        else:
+            path = bpy.path.abspath(font.filepath, library=font.library)
+            key = (path, os.path.getmtime(path))
+        if key not in _font_files:
+            if len(_font_files) >= 8:
+                _font_files.clear()
+            if path is None:
+                _font_files[key] = font.packed_file.data
+            else:
+                with open(path, "rb") as file:
+                    _font_files[key] = file.read()
+        return _font_files[key]
+    except OSError:
+        return None
+
+
+def _load_generated(data, original):
+    """Load a generated font and store it in the .blend file."""
+    key = hashlib.sha256(data).hexdigest()
+    for font in bpy.data.fonts:
+        if font.get(_GENERATED) == key:
+            return font
+    handle, path = tempfile.mkstemp(suffix=".otf", prefix="rtl_text_")
+    try:
+        with os.fdopen(handle, "wb") as file:
+            file.write(data)
+        font = bpy.data.fonts.load(path, check_existing=False)
+        font.pack()
+    finally:
+        os.remove(path)
+    font.name = "RTL " + original.name
+    font[_GENERATED] = key
+    return font
+
+
+def _set_font(curve, font):
+    previous = curve.font
+    if previous == font:
+        return
+    curve.font = font
+    # Not `users`: Blender counts one more for every font it loads from a file.
+    if _is_generated(previous) and not bpy.data.user_map(subset={previous})[previous]:
+        bpy.data.fonts.remove(previous)
+
+
 def _apply(settings, _context=None):
     obj = settings.id_data
     if obj.type != "FONT" or obj.mode == "EDIT":
         return
-    obj.data.body = shaping.shape(_source_text(settings), settings.direction, settings.marks == "KEEP")
+    curve = obj.data
+    if settings.font is None and curve.font.filepath != "<builtin>" and not _is_generated(curve.font):
+        settings.font = curve.font  # Runs this function again.
+        return
+
+    text = _source_text(settings)
+    keep_marks = settings.marks == "KEEP"
+    data = _font_data(settings.font)
+    if data and text:
+        try:
+            body, generated = fontshaping.shaper(data).shape(text, settings.direction, keep_marks)
+            _set_font(curve, _load_generated(generated, settings.font))
+            curve.body = body
+            return
+        except ValueError:
+            pass  # Use the letter forms that Unicode has.
+    if settings.font or _is_generated(curve.font):
+        _set_font(curve, settings.font)
+    curve.body = shaping.shape(text, settings.direction, keep_marks)
 
 
 class RTLTextSettings(PropertyGroup):
@@ -51,10 +135,17 @@ class RTLTextSettings(PropertyGroup):
         name="Vowel Marks",
         description="Arabic tashkeel and Hebrew niqqud",
         items=(
-            ("KEEP", "Keep", "Draw vowel marks. Their position is approximate"),
+            ("KEEP", "Keep", "Draw vowel marks"),
             ("REMOVE", "Remove", "Leave vowel marks out"),
         ),
         default="KEEP",
+        update=_apply,
+    )
+    font: PointerProperty(
+        name="Font",
+        description="Font to show the text with",
+        type=VectorFont,
+        poll=lambda _self, font: not _is_generated(font),
         update=_apply,
     )
 
@@ -75,7 +166,7 @@ def _is_text_object(context):
 class OBJECT_OT_rtl_text_add(Operator):
     bl_idname = "object.rtl_text_add"
     bl_label = "RTL Text"
-    bl_description = "Add a text object for Arabic, Persian, Urdu, Hebrew and other right-to-left text"
+    bl_description = "Add a text object for Arabic, Hebrew, Persian, Urdu and other right-to-left text"
     bl_options = {"REGISTER", "UNDO"}
 
     text: StringProperty(name="Text", default="مرحبا بالعالم")
@@ -89,7 +180,7 @@ class OBJECT_OT_rtl_text_add(Operator):
         obj = context.active_object
         font = _load_default_font()
         if font:
-            obj.data.font = font
+            obj.rtl_text.font = font
         obj.rtl_text.source = self.text
         obj.data.align_x = "RIGHT" if shaping.is_rtl(_source_text(obj.rtl_text)) else "LEFT"
         return {"FINISHED"}
@@ -160,7 +251,7 @@ class VIEW3D_PT_rtl_text(Panel):
         column.prop(settings, "marks")
         column.prop(obj.data, "align_x", text="Alignment")
 
-        layout.template_ID(obj.data, "font", open="font.open", unlink="font.unlink")
+        layout.template_ID(settings, "font", open="font.open")
         self._draw_warnings(layout, obj)
 
     @staticmethod
@@ -168,14 +259,18 @@ class VIEW3D_PT_rtl_text(Panel):
         settings = obj.rtl_text
         if not settings.source:
             return
-        unjoinable = shaping.unjoinable_letters(_source_text(settings))
+        text = _source_text(settings)
+        shaped_by_font = _is_generated(obj.data.font)
+        missing = None
+        if settings.font:
+            # The font's own rules start from the letters as typed.
+            needed = shaping.visible_characters(text) if shaped_by_font else obj.data.body
+            missing = fontcheck.missing(_font_data(settings.font), needed)
+        if missing:
+            layout.label(text="Font lacks %d of these letters" % len(missing), icon="ERROR")
+        unjoinable = shaping.unjoinable_letters(missing or "" if shaped_by_font else text)
         if unjoinable:
             layout.label(text="Cannot be joined: " + " ".join(unjoinable), icon="ERROR")
-        font = obj.data.font
-        if font and font.filepath != "<builtin>" and not font.packed_file:
-            missing = fontcheck.missing(bpy.path.abspath(font.filepath, library=font.library), obj.data.body)
-            if missing:
-                layout.label(text="Font lacks %d of these letters" % len(missing), icon="ERROR")
 
 
 def _draw_add_menu(self, _context):
@@ -199,6 +294,7 @@ def register():
 
 
 def unregister():
+    _font_files.clear()
     bpy.types.VIEW3D_MT_add.remove(_draw_add_menu)
     del Object.rtl_text
     for cls in reversed(_classes):

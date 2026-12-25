@@ -1,10 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Find out which characters a TrueType/OpenType font file contains."""
 
-import os
 import struct
-
-_cache = {}
+from functools import lru_cache
 
 
 def _read_cmap(data):
@@ -61,21 +59,18 @@ def _read_cmap(data):
     return frozenset(codes) if found else None
 
 
-def characters(path):
-    """Set of code points in the font at `path`, or None if it cannot be read."""
+@lru_cache(maxsize=8)
+def characters(data):
+    """Set of code points in a font file, or None if it cannot be read."""
     try:
-        key = (path, os.path.getmtime(path))
-        if key not in _cache:
-            with open(path, "rb") as file:
-                _cache[key] = _read_cmap(file.read())
-        return _cache[key]
-    except (OSError, struct.error):
+        return _read_cmap(data)
+    except struct.error:
         return None
 
 
-def missing(path, text):
+def missing(data, text):
     """Characters of `text` that the font lacks, or None if the font is unreadable."""
-    available = characters(path)
+    available = characters(data) if data else None
     if available is None:
         return None
     return "".join(dict.fromkeys(c for c in text if not c.isspace() and ord(c) not in available))

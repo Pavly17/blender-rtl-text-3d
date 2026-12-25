@@ -74,6 +74,15 @@ def _is_mark(char):
     return unicodedata.category(char) in ("Mn", "Me")
 
 
+# Vowel marks and other optional signs of Hebrew, Arabic and Syriac. Marks of
+# other scripts, such as Thaana, are needed to read the text.
+_OPTIONAL_MARK_RANGES = ((0x0591, 0x05C7), (0x0610, 0x06ED), (0x0730, 0x074A), (0x0897, 0x08FF))
+
+
+def _is_optional_mark(char):
+    return _is_mark(char) and char not in _LETTER_MARKS and _in_ranges(char, _OPTIONAL_MARK_RANGES)
+
+
 def _is_unjoinable(char):
     if unicodedata.category(char) not in ("Lo", "Lu", "Ll") or char in FORMS or char in _NON_JOINING:
         return False
@@ -105,7 +114,7 @@ def _normalize(text):
     )
 
 
-def _join(text):
+def join_letters(text):
     """Replace each letter by its joined form. A merged alef becomes ''."""
     out = list(text)
     types = [_joining_type(c) for c in text]
@@ -155,29 +164,54 @@ def _attach_marks(letter, marks):
     return letter + "".join(sorted(remaining, key=_mark_order))
 
 
-def _shape_line(text, direction, keep_marks):
-    text = _normalize(text)
-    if direction == "AUTO":
-        level = bidi.base_level(text) or 0
-    else:
-        level = 1 if direction == "RTL" else 0
+def split_lines(text):
+    return text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
 
-    levels = bidi.resolve_levels(text, level)
-    glyphs = _join(text)
+
+def remove_marks(text):
+    # Composed first, so that a letter such as alef with madda stays whole.
+    return "".join(c for c in unicodedata.normalize("NFC", text) if not _is_optional_mark(c))
+
+
+def paragraph_level(text, direction):
+    if direction == "AUTO":
+        return bidi.base_level(text) or 0
+    return 1 if direction == "RTL" else 0
+
+
+def _is_invisible(char):
+    return unicodedata.category(char) == "Cf" and char not in _VISIBLE_FORMAT
+
+
+def presentation_cluster(text, joined, level):
+    """One letter with its marks, given the matching part of `join_letters`."""
+    letter = ""
+    marks = []
+    for char, glyph in zip(text, joined):
+        if _is_invisible(char):
+            continue
+        if _is_mark(char):
+            marks.append(glyph)
+        else:
+            letter += bidi.MIRROR.get(glyph, glyph) if level % 2 else glyph
+    return _attach_marks(letter, marks)
+
+
+def _shape_line(text, direction, keep_marks):
+    text = _normalize(text if keep_marks else remove_marks(text))
+    levels = bidi.resolve_levels(text, paragraph_level(text, direction))
+    glyphs = join_letters(text)
 
     # A cluster is a letter with its marks. Marks stay after their letter in
     # the output (UAX #9 rule L3), which is where Blender expects them.
     clusters = []  # [letter, marks]
     cluster_levels = []
     for char, glyph, char_level in zip(text, glyphs, levels):
-        if char_level is None or unicodedata.category(char) == "Cf" and char not in _VISIBLE_FORMAT:
+        if char_level is None or _is_invisible(char):
             continue  # Invisible controls would be drawn as boxes.
-        if _is_mark(char):
-            if not keep_marks:
-                continue
-            if clusters:
-                clusters[-1][1].append(glyph)
-                continue
+        if _is_mark(char) and clusters:
+            clusters[-1][1].append(glyph)
+            continue
         if not glyph:
             continue  # Alef already drawn as part of lam-alef.
         if char_level % 2:
@@ -190,8 +224,11 @@ def _shape_line(text, direction, keep_marks):
 
 def shape(text, direction="AUTO", keep_marks=True):
     """Shape `text`, line by line. `direction` is AUTO, RTL or LTR."""
-    lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
-    return "\n".join(_shape_line(line, direction, keep_marks) for line in lines)
+    return "\n".join(_shape_line(line, direction, keep_marks) for line in split_lines(text))
+
+
+def visible_characters(text):
+    return "".join(c for c in text if not _is_invisible(c))
 
 
 def is_rtl(text):
