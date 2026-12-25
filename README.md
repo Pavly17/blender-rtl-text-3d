@@ -5,6 +5,11 @@ disconnected and backwards, and Hebrew backwards. This add-on joins the letters
 and puts them in the right order, and the result is still a normal Blender text
 object.
 
+[![Latest release](https://img.shields.io/github/v/release/Pavly17/blender-rtl-text-3d?label=Release&color=0b6b4f)](https://github.com/Pavly17/blender-rtl-text-3d/releases/latest)
+[![Blender 5.2 or newer](https://img.shields.io/badge/Blender-5.2%2B-e87d0d?logo=blender&logoColor=white)](https://www.blender.org/download/)
+[![64-bit Windows](https://img.shields.io/badge/Platform-Windows%20x64-0078d4)](#install)
+[![License: GPL-3.0-or-later](https://img.shields.io/badge/License-GPL--3.0--or--later-c9a227)](LICENSE)
+
 [Changelog](CHANGELOG.md) · [Development](#development)
 
 | Blender on its own | With RTL Text 3D |
