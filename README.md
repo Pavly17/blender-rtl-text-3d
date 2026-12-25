@@ -6,8 +6,8 @@ and puts them in the right order, and the result is still a normal Blender text
 object.
 
 [![Latest release](https://img.shields.io/github/v/release/Pavly17/blender-rtl-text-3d?label=Release&color=0b6b4f)](https://github.com/Pavly17/blender-rtl-text-3d/releases/latest)
-[![Blender 5.2 or newer](https://img.shields.io/badge/Blender-5.2%2B-e87d0d?logo=blender&logoColor=white)](https://www.blender.org/download/)
-[![64-bit Windows](https://img.shields.io/badge/Platform-Windows%20x64-0078d4)](#install)
+[![Blender 4.2 or newer](https://img.shields.io/badge/Blender-4.2%2B-e87d0d?logo=blender&logoColor=white)](https://www.blender.org/download/)
+[![Linux, macOS and Windows](https://img.shields.io/badge/Platform-Linux%20%7C%20macOS%20%7C%20Windows-0078d4)](#install)
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/License-GPL--3.0--or--later-c9a227)](LICENSE)
 
 [Changelog](CHANGELOG.md) · [Development](#development)
@@ -73,7 +73,11 @@ join its letters.
 
 ## Install
 
-Requires Blender 5.2 or newer on 64-bit Windows.
+Requires Blender 4.2 or newer, on one of these systems:
+
+- Linux, 64-bit Intel or AMD
+- macOS, Apple silicon or Intel
+- Windows, 64-bit Intel or AMD
 
 1. Download the zip from the
    [latest release](https://github.com/Pavly17/blender-rtl-text-3d/releases/latest).
@@ -95,6 +99,8 @@ Text**. Always edit the text in the panel, not in Edit Mode.
 
 - Choose the font in the **RTL Text** panel. The panel warns you when the font
   lacks letters you typed.
+- Before Blender 5.2, Blender's built-in font cannot show vowel marks in the
+  right place, so they are left out. Choose any other font that has them.
 - The text field in the panel shows letters disconnected, because Blender's own
   interface does. The text in the scene is correct.
 - The add-on stores the letters you use in a small font inside your `.blend`
@@ -105,8 +111,8 @@ Text**. Always edit the text in the panel, not in Edit Mode.
 
 ## Development
 
-The unit tests need only Python. The other commands need Blender 5.2, where
-`blender` is its executable.
+The unit tests need only Python. The other commands need Blender, where
+`blender` is its executable. The pictures need Blender 5.2 and Windows fonts.
 
 ```
 python -m unittest discover tests

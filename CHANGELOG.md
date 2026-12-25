@@ -3,6 +3,23 @@
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- Linux and macOS (Apple silicon and Intel).
+- Blender 4.2 and newer. Before, the add-on needed Blender 5.2.
+
+### Changed
+
+- Before Blender 5.2, vowel marks are left out with Blender's built-in font,
+  which would draw them beside their letters. The panel asks for another font.
+
+### Fixed
+
+- The font is found again after reopening a file saved in a linked folder
+  (symbolic link) on Linux and macOS.
+
 ## [0.2.1] - 2026-12-25
 
 Tested with Blender 5.2.2 LTS on Windows.
