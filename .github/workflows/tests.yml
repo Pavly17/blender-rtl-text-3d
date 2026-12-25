@@ -19,8 +19,8 @@ jobs:
     name: Unit tests
     runs-on: windows-latest  # Has the fonts the tests use.
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
       - run: python -m unittest discover tests
@@ -49,10 +49,10 @@ jobs:
     env:
       PYTHONDONTWRITEBYTECODE: "1"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Keep the Blender download
         id: cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: blender-download
           key: blender-${{ matrix.blender }}-${{ matrix.system }}
@@ -81,7 +81,7 @@ jobs:
               cp -R "$RUNNER_TEMP/image/Blender.app" "$RUNNER_TEMP/blender/"
               program="$RUNNER_TEMP/blender/Blender.app/Contents/MacOS/Blender";;
             *)
-              unzip -q blender-download/*.zip -d "$RUNNER_TEMP/blender"
+              7z x -y -bso0 -bsp0 -o"$RUNNER_TEMP/blender" blender-download/*.zip
               program=$(ls "$RUNNER_TEMP"/blender/*/blender.exe);;
           esac
           echo "BLENDER=$program" >> "$GITHUB_ENV"
